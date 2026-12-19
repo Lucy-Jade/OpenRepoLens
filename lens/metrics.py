@@ -91,6 +91,11 @@ class _Module(ast.NodeVisitor):
             "params": params,
             "depth": flow.depth,
             "complexity": flow.complexity,
+            "overload": any(
+                (isinstance(d, ast.Name) and d.id == "overload")
+                or (isinstance(d, ast.Attribute) and d.attr == "overload")
+                for d in node.decorator_list
+            ),
         })
         self.tests += int(node.name.startswith("test_"))
         self._inside(node)

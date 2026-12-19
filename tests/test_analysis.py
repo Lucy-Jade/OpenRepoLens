@@ -40,3 +40,7 @@ class AnalysisTest(unittest.TestCase):
         v, _, _ = measure({"pkg/mod.py": b"def f():\n" + b" if x: pass\n"*9}, "pkg", {})
         self.assertEqual(v["high_pct"], 100)
         self.assertEqual(v["max_cc"], 10)
+
+    def test_overload_adjustment(self):
+        v, _, _ = measure({"pkg/mod.py": b"@overload\ndef f(): ...\n@typing.overload\ndef f(x): ...\ndef f(x=1): return x or 0"}, "pkg", {})
+        self.assertEqual((v["overloads"], v["mean_cc"], v["adjusted_cc"]), (2, 1.3333, 2))

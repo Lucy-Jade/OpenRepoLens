@@ -82,10 +82,13 @@ def measure(sources, package, counts):
         raise ValueError(f"未找到 {package}/ 或 src/{package}/ 下的 Python 模块")
     cc = [f["complexity"] for f in functions]
     high = sum(c >= 10 for c in cc)
+    adjusted = [f["complexity"] for f in functions if not f["overload"]]
     summary = dict(loc=sum(m["loc"] for m in modules), tests=tests, test_loc=test_loc,
                    classes=sum(m["classes"] for m in modules), functions=len(cc),
                    mean_cc=round(mean(cc), 4) if cc else 0, max_cc=max(cc, default=0),
                    high=high, high_pct=round(100*high/len(cc), 3) if cc else 0,
+                   overloads=len(cc) - len(adjusted),
+                   adjusted_cc=round(mean(adjusted), 4) if adjusted else None,
                    files=len(modules))
     return summary, modules, functions
 

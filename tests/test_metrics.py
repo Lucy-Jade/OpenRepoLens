@@ -44,7 +44,7 @@ class TestMetrics(unittest.TestCase):
         ''')
         self.assertEqual((info["loc"], info["classes"], info["tests"]), (8, 1, 1))
         self.assertEqual(info["functions"], [{
-            "name": "Box.test_eval", "line": 4, "length": 5,
+            "name": "Box.test_eval", "line": 4, "length": 5, "overload": False,
             "params": 6, "complexity": 1, "depth": 0,
         }])
 
