@@ -41,6 +41,12 @@ class AnalysisTest(unittest.TestCase):
         self.assertEqual(v["high_pct"], 100)
         self.assertEqual(v["max_cc"], 10)
 
+    def test_course_src_tree(self):
+        v, m, _ = measure({"src/greet.py": b"def greet(): pass",
+                           "tests/test_greet.py": b"def test_greet(): pass"},
+                          "src", {"src/greet.py": 1})
+        self.assertEqual((v["files"], v["tests"], m[0]["changes"]), (1, 1, 1))
+
     def test_overload_adjustment(self):
         v, _, _ = measure({"pkg/mod.py": b"@overload\ndef f(): ...\n@typing.overload\ndef f(x): ...\ndef f(x=1): return x or 0"}, "pkg", {})
         self.assertEqual((v["overloads"], v["mean_cc"], v["adjusted_cc"]), (2, 1.3333, 2))

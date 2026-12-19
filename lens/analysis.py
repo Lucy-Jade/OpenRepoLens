@@ -65,7 +65,7 @@ def measure(sources, package, counts):
     modules, functions = [], []
     test_loc = tests = 0
     for path, source in sorted(sources.items()):
-        logical = path.removeprefix("src/")
+        logical = path[4:] if path.startswith(f"src/{package}/") else path
         if path.startswith(("tests/", "test/")) or path in ("tests.py", "test.py"):
             test = analyze(path, source)
             test_loc += test["loc"]
