@@ -8,12 +8,17 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+import community_view
+import lineage_view
+import report_view
+import study_view
 
 
 RESULT = Path(__file__).parent / "data" / "results.json"
 JADE, ORANGE, INK = "#08786B", "#CF642C", "#173733"
 COLORS = [JADE, ORANGE, "#5275A3", "#64ACA1", "#AE82AE", "#D3B25B", "#708576", "#EA9C88", "#495E77"]
-PAGES = ("项目概览", "提交历史", "开发者贡献", "版本演化", "函数复杂度", "模块依赖")
+PAGES = ("项目概览", "提交历史", "开发者贡献", "版本演化", "函数复杂度", "模块依赖",
+         "共同修改网络", "函数演化", "源码与测试", "相关性复核", "跨项目对比", "报告中心")
 
 st.set_page_config(page_title="OpenRepoLens · 软件演化分析", page_icon="🔎", layout="wide")
 st.html("""
@@ -24,9 +29,10 @@ st.html("""
 .stMainBlockContainer { padding-top: 3.7rem; max-width: 1480px; }
 .stApp h1 { font-size: 2rem; letter-spacing: .01em; padding: 0 0 .25rem; }
 .stApp h3 { font-size: 1.10rem; padding: .18rem 0 .12rem; }
-[data-testid="stSidebar"] [role="radiogroup"] { gap: .32rem; }
+[data-testid="stSidebar"] [role="radiogroup"] { gap: .10rem; }
+[data-testid="stSidebarUserContent"] { padding-top: 2.4rem; }
 [data-testid="stSidebar"] [role="radiogroup"] label {
-    padding: .57rem .8rem; border-radius:.62rem; margin:0;
+    padding: .31rem .8rem; border-radius:.62rem; margin:0;
 }
 [data-testid="stSidebar"] [role="radiogroup"] label:has([aria-checked="true"]),
 [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
@@ -48,9 +54,9 @@ st.html("""
 
 
 @st.cache_data(show_spinner=False)
-def load_snapshot(timestamp):
+def load_snapshot(path, timestamp):
     """Changing the experiment output invalidates the cached snapshot."""
-    with RESULT.open(encoding="utf-8") as source:
+    with path.open(encoding="utf-8") as source:
         return json.load(source)
 
 
@@ -388,7 +394,14 @@ def main():
     if not RESULT.exists():
         st.error("缺少 data/results.json，请先按 README 运行采集分析，或恢复随项目附带的快照。")
         return
-    data = load_snapshot(RESULT.stat().st_mtime_ns)
+    files = [RESULT, RESULT.parent/"flask"/"results.json"]
+    catalog = {f: load_snapshot(f, f.stat().st_mtime_ns) for f in files if f.is_file()}
+    projects = {d["project"]: d for d in catalog.values()}
+    with st.sidebar:
+        st.html('<div class="brand"><i>⌘</i>OpenRepoLens</div>')
+        project = st.selectbox("研究仓库", list(projects), key="repo")
+        page = st.radio("分析视图", PAGES, label_visibility="collapsed")
+    data = projects[project]
     commits, versions, modules, functions = [
         pd.DataFrame(data[k]) for k in ("commits", "versions", "modules", "functions")
     ]
@@ -396,17 +409,10 @@ def main():
         st.error("实验快照不完整，请重新生成。")
         return
     with st.sidebar:
-        st.html('<div class="brand"><i>⌘</i>OpenRepoLens</div>')
-        st.caption("开源软件演化与静态分析")
-        st.divider()
-        page = st.radio("分析视图", PAGES, label_visibility="collapsed")
-        st.divider()
-        st.caption("本地实验快照")
-        st.text(data["project"])
         st.code(f"{data['ref']}  /  {data['sha'][:9]}", language=None)
         st.caption(f"历史范围覆盖 {commits.date.min()} 至 {commits.date.max()} 可达的提交。")
-    st.html(f'<div class="eyebrow">{escape(data["project"])}　/　{escape(data["ref"])}'
-            f'　　{PAGES.index(page)+1:02} / 06</div>')
+    title = "　×　".join(projects) if page == "跨项目对比" else f"{project}　/　{data['ref']}"
+    st.html(f'<div class="eyebrow">{escape(title)}　　{PAGES.index(page)+1:02} / {len(PAGES)}</div>')
     st.title(page)
     if page == PAGES[0]:
         overview(commits, versions, modules)
@@ -418,8 +424,20 @@ def main():
         evolution(versions)
     elif page == PAGES[4]:
         quality(modules, functions, data["rho"])
-    else:
+    elif page == PAGES[5]:
         dependencies(modules)
+    elif page == "共同修改网络":
+        community_view.show(data)
+    elif page == "函数演化":
+        lineage_view.show(data)
+    elif page == "源码与测试":
+        study_view.coedit(data, plot, table, note)
+    elif page == "相关性复核":
+        study_view.robustness(data, plot, table, note)
+    elif page == "跨项目对比":
+        study_view.compare_projects(list(projects.values()), plot, table, note)
+    else:
+        report_view.show(data)
 
 
 if __name__ == "__main__":

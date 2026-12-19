@@ -4,7 +4,7 @@ __pycache__/
 htmlcov/
 .venv/
 work/
-data/*.sqlite*
-data/*.tmp
+data/**/*.sqlite*
+data/**/*.tmp
 *.log
 .DS_Store

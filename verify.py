@@ -27,6 +27,19 @@ def verify(repo, data):
         eq(db.execute("PRAGMA foreign_key_check").fetchall(), [])
         for table in ("commits", "modules", "versions", "functions"):
             eq(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], len(r[table]))
+        eq(len(r["versions"]), len(r["snapshots"]))
+        eq(r["snapshots"][-1]["functions"], r["functions"])
+        for v, s in zip(r["versions"], r["snapshots"]):
+            eq((s["tag"], s["sha"]), (v["tag"], v["sha"]))
+            expected = sorted((f["path"], f["line"], f["name"], f["complexity"], f["length"],
+                               f["depth"], f["params"], f["overload"]) for f in s["functions"])
+            saved = db.execute("SELECT path,line,name,complexity,length,depth,params,overload "
+                               "FROM function_history WHERE tag=? ORDER BY path,line", (v["tag"],))
+            eq(expected, list(saved))
+            eq(len(expected), v["functions"])
+            eq(round(mean(f[3] for f in expected), 4) if expected else 0, v["mean_cc"])
+            adjusted = [f[3] for f in expected if not f[7]]
+            eq(round(mean(adjusted), 4) if adjusted else None, v["adjusted_cc"])
     eq(set(git("rev-list", r["sha"]).decode().split()), {c["sha"] for c in r["commits"]})
     eq(int(git("rev-list", "--count", "--merges", r["sha"])), sum(c["merge"] for c in r["commits"]))
     for v in r["versions"]:
