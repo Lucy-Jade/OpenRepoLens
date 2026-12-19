@@ -101,3 +101,27 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(len(app.dataframe[0].value), 13)
         app.text_input[0].set_value("definitely_not_present").run()
         self.assertTrue(app.info)
+
+    def test_coedit_evidence(self):
+        app = self.launch()
+        app.sidebar.radio[0].set_value("源码与测试").run()
+        next(w for w in app.selectbox if w.label=="提交范围").select("同改测试").run()
+        self.assertEqual(len(app.dataframe[-1].value), 36)
+        next(w for w in app.selectbox if w.label=="逻辑路径").select("requests/utils.py").run()
+        self.assertEqual(len(app.dataframe[-1].value), 15)
+
+    def test_community_threshold(self):
+        app = self.launch()
+        app.sidebar.radio[0].set_value("共同修改网络").run()
+        self.assertEqual(app.metric[-1].value,"15")
+        app.number_input[0].set_value(1).run()
+        self.assertEqual(app.metric[-1].value,"28")
+
+    def test_report_customization(self):
+        app = self.launch()
+        app.sidebar.radio[0].set_value("报告中心").run()
+        app.checkbox[0].set_value(True)
+        app.number_input[0].set_value(22)
+        next(w for w in app.selectbox if w.label=="版本趋势起点").select_index(11).run()
+        self.assertFalse(app.exception)
+        self.assertEqual(len(app.get("download_button")),2)

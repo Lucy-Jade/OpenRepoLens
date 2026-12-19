@@ -1,10 +1,18 @@
-Name               Stmts   Miss  Cover   Missing
-------------------------------------------------
-app.py               286     10    97%   163-164, 282-283, 342, 376, 389-390, 396-397
-lens\__init__.py       0      0   100%
-lens\analysis.py      62      0   100%
-lens\history.py       54      2    96%   88, 91
-lens\metrics.py       71      0   100%
-lens\pipeline.py      66      1    98%   103
-------------------------------------------------
-TOTAL                539     13    98%
+Name                Stmts   Miss  Cover   Missing
+-------------------------------------------------
+app.py                303     10    97%   169-170, 288-289, 348, 382, 395-396, 409-410
+community_view.py      96      7    93%   62-63, 69-70, 76-77, 97
+lens\__init__.py        0      0   100%
+lens\analysis.py       62      0   100%
+lens\community.py      42      0   100%
+lens\export.py        147      2    99%   55, 265
+lens\history.py        54      2    96%   88, 91
+lens\lineage.py        56      0   100%
+lens\metrics.py        71      0   100%
+lens\pipeline.py       73      1    99%   118
+lens\study.py          59      0   100%
+lineage_view.py        84      9    89%   35-36, 54, 60-61, 68-69, 82, 112
+report_view.py         22      0   100%
+study_view.py         107     10    91%   21-22, 24-25, 32-33, 36, 73, 81-82
+-------------------------------------------------
+TOTAL                1176     41    97%

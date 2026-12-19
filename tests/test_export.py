@@ -8,7 +8,9 @@ import unittest
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
-from lens.export import csv_zip, render_html
+from lens.export import csv_zip, render_html, main
+from unittest.mock import patch
+from tempfile import TemporaryDirectory
 
 
 SNAPSHOT = Path(__file__).resolve().parents[1] / "data" / "results.json"
@@ -19,6 +21,27 @@ class ExportTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.data = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+
+    def test_baseline_cli(self):
+        with TemporaryDirectory() as work:
+            dest = Path(work)/"doc"/"demo.html"
+            with patch("sys.argv", ["export",str(SNAPSHOT),str(dest),"--baseline","v2.31.0"]):
+                main()
+            self.assertEqual(dest.read_text("utf8"), render_html(self.data,7))
+
+    def test_reject_overwrite_input(self):
+        with patch("sys.argv", ["export",str(SNAPSHOT),str(SNAPSHOT)]), patch("sys.stderr"):
+            with self.assertRaises(SystemExit) as err:
+                main()
+            self.assertEqual(err.exception.code,2)
+
+    def test_unknown_baseline(self):
+        with TemporaryDirectory() as work:
+            dest = Path(work)/"doc.html"
+            with patch("sys.argv", ["export",str(SNAPSHOT),str(dest),"--baseline","missing"]), patch("sys.stderr"):
+                with self.assertRaises(SystemExit):
+                    main()
+            self.assertFalse(dest.exists())
 
     def test_html(self):
         html = render_html(dict(self.data, project="<script>alert(1)</script>"))
