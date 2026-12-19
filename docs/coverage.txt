@@ -1,0 +1,10 @@
+Name               Stmts   Miss  Cover   Missing
+------------------------------------------------
+app.py               286     10    97%   163-164, 282-283, 342, 376, 389-390, 396-397
+lens\__init__.py       0      0   100%
+lens\analysis.py      62      0   100%
+lens\history.py       54      2    96%   88, 91
+lens\metrics.py       71      0   100%
+lens\pipeline.py      66      1    98%   103
+------------------------------------------------
+TOTAL                539     13    98%

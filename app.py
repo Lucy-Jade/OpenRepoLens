@@ -121,6 +121,10 @@ def bars(series, unit, color=JADE, limit=10):
     plot(fig, max(165, len(values) * 30))
 
 
+def format_cc(value):
+    return "无有效样本" if pd.isna(value) else f"{value:.3f}"
+
+
 def overview(commits, versions, modules):
     last = versions.iloc[-1]
     metrics(("历史提交", len(commits)), ("作者署名", commits.author.nunique()),
@@ -130,7 +134,7 @@ def overview(commits, versions, modules):
         history_chart(commits)
     if last.overloads:
         note(f"{last.tag} 有 {int(last.overloads)} 个重载声明。排除这些声明后，平均圈复杂度从"
-             f" {last.mean_cc:.3f} 变为 {last.adjusted_cc:.3f}。可在「版本演化」中对照两种口径。")
+             f" {last.mean_cc:.3f} 变为 {format_cc(last.adjusted_cc)}。可在「版本演化」中对照两种口径。")
     left, right = st.columns([1.2, 1])
     with left.container(border=True):
         st.subheader("历史修改次数最多的模块")
@@ -262,7 +266,7 @@ def evolution(versions):
         trend(versions, [("high_pct", "高复杂度占比")], 275)
     row = indexed.loc[tag]
     note(f"{tag} 中，{int(row.overloads)} 个函数定义使用了末名为 overload 的装饰器。"
-         f"全部定义的平均圈复杂度为 {row.mean_cc:.3f}，排除重载声明后为 {row.adjusted_cc:.3f}。"
+         f"全部定义的平均圈复杂度为 {row.mean_cc:.3f}，排除重载声明后为 {format_cc(row.adjusted_cc)}。"
          "对比两条曲线，可以检查均值变化在多大程度上受重载声明影响。")
     st.subheader("全部版本快照")
     columns = dict(tag="版本", date="日期", files="模块", loc="源码行", test_loc="测试行",

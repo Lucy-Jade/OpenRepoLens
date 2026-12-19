@@ -7,7 +7,7 @@ import tempfile
 from unittest import TestCase
 from unittest.mock import patch
 
-from lens.pipeline import build, save
+from lens.pipeline import build, save, main
 
 
 class PipelineTests(TestCase):
@@ -41,3 +41,14 @@ class PipelineTests(TestCase):
                 self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
                 self.assertEqual(db.execute("SELECT * FROM touches").fetchall(), [("123", "pkg/a.py")])
                 self.assertEqual(db.execute("SELECT name FROM functions").fetchone(), ("f",))
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as temp:
+            args = ["lens.pipeline", ".", "--package", "pkg", "--refs", "123", "--out", temp]
+            with patch("sys.argv", args):
+                main()
+            self.assertTrue((Path(temp)/"results.json").exists())
+            with patch("sys.argv", args + ["--refs", "bad", "123"]), patch("sys.stderr"):
+                with self.assertRaises(SystemExit) as error:
+                    main()
+                self.assertEqual(error.exception.code, 2)
