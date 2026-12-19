@@ -11,6 +11,8 @@ from .analysis import changes_by_path, classify, correlate, measure
 from .history import commits, resolve, snapshot
 
 DEFAULT_TAGS = [f"v2.{v}.0" for v in range(24, 35)] + ["v2.34.2"]
+FLASK_TAGS = ("1.1.2 2.0.0 2.0.3 2.1.0 2.2.0 2.3.0 2.3.3 3.0.3 "
+              "3.1.0 3.1.1 3.1.2 3.1.3").split()
 EMAIL = re.compile(r"[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+")
 
 
@@ -27,14 +29,16 @@ def build(repo, refs, package="requests", project="psf/requests"):
         for k in ("subject", "author"):
             c[k] = EMAIL.sub("[email]", c[k])
     changes = changes_by_path(rows, package)
-    versions = []
+    versions, snapshots = [], []
     for tag, sha in targets:
         if sha not in dates:
             raise ValueError(f"{tag} 不在 {ref} 的可达历史内，请检查分支或浅克隆")
         summary, modules, functions = measure(snapshot(repo, sha), package, changes)
         versions.append(dict(tag=tag, sha=sha, date=dates[sha], **summary))
+        snapshots.append(dict(tag=tag, sha=sha, functions=functions))
     return dict(project=project, package=package, ref=ref, sha=tip, commits=rows,
-                versions=versions, modules=modules, functions=functions, rho=correlate(modules))
+                versions=versions, snapshots=snapshots, modules=modules,
+                functions=functions, rho=correlate(modules))
 
 
 SCHEMA = """
@@ -50,6 +54,10 @@ CREATE TABLE modules(path TEXT PRIMARY KEY, loc INTEGER, classes INTEGER, functi
                      mean_cc REAL, max_cc INTEGER, changes INTEGER, imports TEXT);
 CREATE TABLE functions(path TEXT REFERENCES modules, name TEXT, line INTEGER,
                        length INTEGER, params INTEGER, depth INTEGER, complexity INTEGER, overload INTEGER);
+CREATE TABLE function_history(tag TEXT REFERENCES versions, path TEXT, name TEXT, line INTEGER,
+                       length INTEGER, params INTEGER, depth INTEGER, complexity INTEGER, overload INTEGER,
+                       PRIMARY KEY(tag,path,line));
+CREATE INDEX by_function ON function_history(name,tag);
 """
 
 
@@ -75,6 +83,9 @@ def save(report, output):
                          (dict(m, imports=json.dumps(m["imports"])) for m in report["modules"]))
         conn.executemany("INSERT INTO functions VALUES (:path,:name,:line,:length,:params,"
                          ":depth,:complexity,:overload)", report["functions"])
+        conn.executemany("INSERT INTO function_history VALUES (:tag,:path,:name,:line,:length,"
+                         ":params,:depth,:complexity,:overload)",
+                         (dict(f, tag=s["tag"]) for s in report["snapshots"] for f in s["functions"]))
     view.write_text(json.dumps(report, ensure_ascii=False, separators=(",", ":"),
                                allow_nan=False), encoding="utf-8")
     db.replace(output / "analysis.sqlite")
@@ -84,15 +95,19 @@ def save(report, output):
 def main():
     parser = argparse.ArgumentParser(description="分析本地完整 Git 仓库与多个 Python 快照")
     parser.add_argument("repo", type=Path)
-    parser.add_argument("--refs", nargs="+", default=DEFAULT_TAGS, help="按时间从旧到新，最后一项决定历史范围")
-    parser.add_argument("--package", default="requests")
-    parser.add_argument("--project", default="psf/requests")
-    parser.add_argument("--out", default="data", type=Path)
+    parser.add_argument("--preset", choices=["requests", "flask"], default="requests")
+    parser.add_argument("--refs", nargs="+", help="按时间从旧到新，最后一项决定历史范围")
+    parser.add_argument("--package")
+    parser.add_argument("--project")
+    parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     start = perf_counter()
     try:
-        report = build(args.repo, args.refs, args.package, args.project)
-        save(report, args.out)
+        flask = args.preset == "flask"
+        refs = args.refs or (FLASK_TAGS if flask else DEFAULT_TAGS)
+        project = args.project or ("pallets/flask" if flask else "psf/requests")
+        report = build(args.repo, refs, args.package or args.preset, project)
+        save(report, args.out or Path("data/flask" if flask else "data"))
     except (OSError, SyntaxError, ValueError, sqlite3.Error) as exc:
         parser.error(str(exc))
     print(f"{report['project']} @ {report['ref']} | {len(report['commits'])} commits | "
