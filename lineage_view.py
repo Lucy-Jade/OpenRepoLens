@@ -48,7 +48,8 @@ def _plot(points, field):
     fig.update_xaxes(type="category", tickangle=-25, showgrid=False, automargin=True)
     fig.update_yaxes(gridcolor="#E6ECE9", rangemode="tozero", tickformat="d", automargin=True,
                      dtick=1 if max(v or 0 for v in values) <= 8 else None)
-    st.plotly_chart(fig, theme=None, config={"displaylogo": False, "scrollZoom": False})
+    st.plotly_chart(fig, theme=None, config={"displaylogo": False, "scrollZoom": False},
+                    alt=f"所选函数的{FIELDS[field]}随采样版本变化，无唯一匹配的版本留空")
     gaps = [str(p["tag"]) for p in points if p["count"] != 1]
     if gaps:
         st.caption("以下快照无定义或存在多个候选，图中留空：" + "、".join(gaps))
@@ -103,7 +104,7 @@ def show(data):
         a, b = st.columns([2.7, 1])
         options = [f'{r["name"]}　·　{_location(r["before"] or r["after"])}' for r in filtered]
         selected = a.selectbox("选择函数", options)
-        field = b.selectbox("观察指标", list(FIELDS), format_func=FIELDS.get)
+        field = b.selectbox("观察指标", list(FIELDS), format_func=lambda k: FIELDS[k])
         row = filtered[options.index(selected)]
         if row["status"] == "ambiguous":
             st.info("存在重名歧义，已停止自动追踪。明细保留各候选位置。")
@@ -115,7 +116,7 @@ def show(data):
     st.subheader(f"函数比较明细　{len(filtered):,} 组")
     st.caption("按圈复杂度变化绝对值降序排列。Δ 为对比值减基准值，空白表示无法计算。")
     frame = pd.DataFrame([_record(r, base, end) for r in filtered]).convert_dtypes()
-    st.dataframe(frame, hide_index=True, width="stretch", height=min(395, 39+35*len(frame)))
+    st.dataframe(frame, hide_index=True, width="stretch", height=min(395, 39+35*len(frame)), alt="两版函数配对结果及各项指标差值")
     safe = frame.copy()
     for col in safe.select_dtypes(include=["object", "string"]):
         safe[col] = safe[col].astype("string").str.replace(r"^(\s*[=@+\-]|\t|\r|\n)", r"'\1", regex=True)

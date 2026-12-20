@@ -12,13 +12,14 @@ import community_view
 import lineage_view
 import report_view
 import study_view
+import projects_view
 
 
 RESULT = Path(__file__).parent / "data" / "results.json"
 JADE, ORANGE, INK = "#08786B", "#CF642C", "#173733"
 COLORS = [JADE, ORANGE, "#5275A3", "#64ACA1", "#AE82AE", "#D3B25B", "#708576", "#EA9C88", "#495E77"]
 PAGES = ("项目概览", "提交历史", "开发者贡献", "版本演化", "函数复杂度", "模块依赖",
-         "共同修改网络", "函数演化", "源码与测试", "相关性复核", "跨项目对比", "报告中心")
+         "共同修改网络", "函数演化", "源码与测试", "相关性复核", "跨项目对比", "报告中心", "项目管理")
 
 st.set_page_config(page_title="OpenRepoLens · 软件演化分析", page_icon="🔎", layout="wide")
 st.html("""
@@ -82,11 +83,14 @@ def plot(fig, height=290, legend=False):
     )
     fig.update_xaxes(automargin=True, showgrid=False, zeroline=False)
     fig.update_yaxes(automargin=True, gridcolor="#E6ECE9", zeroline=False)
-    st.plotly_chart(fig, theme=None, config={"displaylogo": False, "scrollZoom": False})
+    series = "、".join(str(t.name) for t in fig.data if t.name)
+    st.plotly_chart(fig, theme=None, config={"displaylogo": False, "scrollZoom": False},
+                    alt=f"{st.session_state.get('page','项目')}，{series or '当前筛选范围的统计分布'}")
 
 
 def table(frame, filename):
-    st.dataframe(frame, hide_index=True, width="stretch", height=min(395, len(frame) * 35 + 39))
+    st.dataframe(frame, hide_index=True, width="stretch", height=min(395, len(frame) * 35 + 39),
+                 alt=f"共 {len(frame)} 条记录，包含{'、'.join(map(str,frame.columns[:4]))}等字段")
     # Protect untrusted Git text from formula interpretation in spreadsheet software.
     safe = frame.copy()
     for col in safe.select_dtypes(include=["object", "string"]):
@@ -377,7 +381,7 @@ def dependencies(modules):
             for src, dst in edges:
                 if selected in (src, dst):
                     graph.edge(src, dst, color="#78998F", arrowsize=".7")
-            st.graphviz_chart(graph, width="stretch")
+            st.graphviz_chart(graph, width="stretch", alt=f"{selected} 导入 {len(targets)} 个模块，被 {len(sources)} 个模块导入")
         else:
             st.info("没有识别出该模块的包内直接依赖。")
     note("依据 AST 中的导入语句匹配包内模块，同向边去重。条件分支中的导入也计入。"
@@ -395,13 +399,40 @@ def main():
         st.error("缺少 data/results.json，请先按 README 运行采集分析，或恢复随项目附带的快照。")
         return
     files = [RESULT, RESULT.parent/"flask"/"results.json"]
-    catalog = {f: load_snapshot(f, f.stat().st_mtime_ns) for f in files if f.is_file()}
-    projects = {d["project"]: d for d in catalog.values()}
+    catalog = {}
+    for file in files + sorted((RESULT.parent/"imports").glob("*/results.json")):
+        if not file.is_file():
+            continue
+        key = None if file in files else file.parent.name
+        try:
+            item = load_snapshot(file,file.stat().st_mtime_ns)
+            label = projects_view.label_for(item,key) if key else item["project"]
+            catalog[label] = (item,key)
+        except (OSError, KeyError, ValueError):
+            st.warning(f"快照读取失败，已跳过 {file.parent.name}")
+    if not catalog:
+        st.error("未找到完整快照。")
+        return
+    if "pending_project" in st.session_state:
+        st.session_state["repo"] = st.session_state.pop("pending_project")
+        st.session_state["page"] = PAGES[0]
+    if st.session_state.get("repo") not in catalog:
+        st.session_state["repo"] = next(iter(catalog))
     with st.sidebar:
         st.html('<div class="brand"><i>⌘</i>OpenRepoLens</div>')
-        project = st.selectbox("研究仓库", list(projects), key="repo")
-        page = st.radio("分析视图", PAGES, label_visibility="collapsed")
-    data = projects[project]
+        project = st.selectbox("研究仓库", list(catalog), key="repo")
+        if st.button("导入与管理仓库",key="manage",width="stretch",icon=":material/add:"):
+            st.session_state["page"] = "项目管理"
+        page = st.radio("分析视图", PAGES, label_visibility="collapsed", key="page")
+    if page == "项目管理":
+        st.title(page)
+        projects_view.show(catalog)
+        return
+    data = catalog[project][0]
+    if "import_notice" in st.session_state:
+        st.success(st.session_state.pop("import_notice")+"，已切换到所选项目。")
+    if data.get("skipped"):
+        st.warning("部分旧标签无法分析，详情见项目管理。")
     commits, versions, modules, functions = [
         pd.DataFrame(data[k]) for k in ("commits", "versions", "modules", "functions")
     ]
@@ -411,7 +442,7 @@ def main():
     with st.sidebar:
         st.code(f"{data['ref']}  /  {data['sha'][:9]}", language=None)
         st.caption(f"历史范围覆盖 {commits.date.min()} 至 {commits.date.max()} 可达的提交。")
-    title = "　×　".join(projects) if page == "跨项目对比" else f"{project}　/　{data['ref']}"
+    title = "选择两个仓库" if page == "跨项目对比" else f"{project}　/　{data['ref']}"
     st.html(f'<div class="eyebrow">{escape(title)}　　{PAGES.index(page)+1:02} / {len(PAGES)}</div>')
     st.title(page)
     if page == PAGES[0]:
@@ -435,7 +466,12 @@ def main():
     elif page == "相关性复核":
         study_view.robustness(data, plot, table, note)
     elif page == "跨项目对比":
-        study_view.compare_projects(list(projects.values()), plot, table, note)
+        options = [k for k in catalog if k != project]
+        if options:
+            other = st.selectbox("对照仓库（左侧为基准仓库）", options, key="other_project")
+            study_view.compare_projects([dict(catalog[k][0],project=k) for k in (project,other)], plot, table, note)
+        else:
+            st.info("请先添加另一个项目。")
     else:
         report_view.show(data)
 

@@ -4,13 +4,23 @@ from statistics import mean
 from .analysis import spearman
 
 
-def package_path(path, package):
+def package_path(path, package, discover=False):
+    if is_test(path,discover):
+        return None
+    if package==".":
+        return path if "/" not in path and path.endswith(".py") else None
     if path.startswith("src/" + package + "/"):
         path = path[4:]
     return path if path.startswith(package + "/") and path.endswith(".py") else None
 
 
-def is_test(path):
+def is_test(path, discover=False):
+    if discover:
+        parts = path.split("/")
+        if {"examples","docs","vendor","third_party"} & set(parts):
+            return False
+        if parts[-1].startswith("test_") or parts[-1].endswith("_test.py") or {"tests","test"} & set(parts[:-1]):
+            return path.endswith(".py")
     return path.endswith(".py") and (path.startswith(("tests/", "test/"))
                                      or path in {"test.py", "tests.py"})
 
@@ -25,8 +35,8 @@ def activity(data, first, last):
         if row["merge"] or not first <= year <= last:
             continue
         modules = sorted({p for path in row["files"]
-                          if (p := package_path(path, data["package"]))})
-        tests = sorted(filter(is_test, row["files"]))
+                          if (p := package_path(path, data["package"],data.get("discovered",False)))})
+        tests = sorted(p for p in row["files"] if is_test(p,data.get("discovered",False)))
         result.append(dict(year=year, date=row["date"], sha=row["sha"], author=row["author"],
                            kind=row["kind"], modules=modules, tests=tests))
     return result

@@ -23,7 +23,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_pages(self):
         app = self.launch()
-        self.assertEqual(len(app.sidebar.radio[0].options), 12)
+        self.assertEqual(len(app.sidebar.radio[0].options), 13)
         for page in app.sidebar.radio[0].options:
             with self.subTest(page=page):
                 app.sidebar.radio[0].set_value(page).run()
@@ -33,6 +33,8 @@ class DashboardTests(unittest.TestCase):
                     self.assertEqual(app.metric[0].value, f"{len(self.data['commits']):,}")
                 elif page == "函数复杂度" and not self.data["functions"]:
                     self.assertTrue(app.info)
+                elif page == "项目管理":
+                    self.assertTrue(app.button)
                 elif page == "报告中心":
                     self.assertEqual(len(app.get("download_button")), 2)
                     self.assertTrue(app.get("iframe"))

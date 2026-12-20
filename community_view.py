@@ -18,7 +18,8 @@ def _chart(fig, height):
         margin=dict(l=6, r=6, t=6, b=6), plot_bgcolor="rgba(0,0,0,0)",
         paper_bgcolor="rgba(0,0,0,0)", hoverlabel=dict(bgcolor="white"),
     )
-    st.plotly_chart(fig, theme=None, config={"displayModeBar": False, "scrollZoom": False})
+    st.plotly_chart(fig, theme=None, config={"displayModeBar": False, "scrollZoom": False},
+                    alt="按月与星期汇总的提交次数" if fig.data[0].type=="heatmap" else "前八个活跃署名之间达到所选门槛的共同模块关系")
 
 
 def _network(stats, names, edges):
@@ -99,7 +100,7 @@ def show(data):
                              for i, a in enumerate(ranked, start=1)],
                             columns=["排名", "署名", "提交次数", "模块数"])
         with right:
-            st.dataframe(rank.head(8), width="stretch", hide_index=True)
+            st.dataframe(rank.head(8), width="stretch", hide_index=True, alt="网络节点编号及署名排名")
             st.caption(f"图中列出前 {len(names)} 个署名。提交次数相同时，按署名的 Unicode 顺序排列。")
         if edges:
             a, b, common = edges[0]
@@ -107,7 +108,7 @@ def show(data):
             with st.expander("查看网络中的连线及共同模块"):
                 frame = pd.DataFrame([(p, q, len(s), ", ".join(s)) for p, q, s in edges],
                                      columns=["署名 A", "署名 B", "模块数", "共同模块"])
-                st.dataframe(frame, width="stretch", hide_index=True)
+                st.dataframe(frame, width="stretch", hide_index=True, alt="每对署名共同触及的模块")
                 _csv(frame, "community_edges")
     with st.container(border=True):
         st.subheader("按月份和星期统计包内提交")
@@ -131,15 +132,15 @@ def show(data):
         st.caption(f"修改过 {len(stats.paths[author])} 个模块")
         table = pd.DataFrame(sorted(stats.paths[author].items(), key=lambda x: (-x[1], x[0])),
                              columns=["模块", "提交次数"])
-        st.dataframe(table, hide_index=True, width="stretch")
+        st.dataframe(table, hide_index=True, width="stretch", alt="所选署名逐模块的提交次数")
         _csv(table, "author_modules")
     with right:
         st.caption(f"与 {len(neighbors)} 个其他署名有共同模块")
         if neighbors:
             frame = pd.DataFrame([(name, len(paths), ", ".join(paths)) for name, paths in neighbors],
                                  columns=["其他署名", "模块数", "共同模块"])
-            st.dataframe(frame, hide_index=True, width="stretch")
+            st.dataframe(frame, hide_index=True, width="stretch", alt="其他署名与所选署名的共同模块")
             _csv(frame.assign(所选署名=author), "shared_modules")
     with st.expander("完整排名"):
-        st.dataframe(rank, width="stretch", hide_index=True)
+        st.dataframe(rank, width="stretch", hide_index=True, alt="按提交次数排列的全部署名")
         _csv(rank, "community_rank")

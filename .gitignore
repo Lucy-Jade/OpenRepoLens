@@ -8,3 +8,9 @@ data/**/*.sqlite*
 data/**/*.tmp
 *.log
 .DS_Store
+/备份/
+/报告/
+/data/imports/
+/.streamlit/secrets.toml
+.mypy_cache/
+/交付/

@@ -40,7 +40,7 @@ def reproduce(requests_repo=None, flask_repo=None):
             run("-m", "lens.export", str(dest/"results.json"), f"docs/{package.capitalize()}.html")
     run("figures.py")
     run("extended_figures.py")
-    run("-m", "coverage", "run", "--source=lens,app,study_view,lineage_view,community_view,report_view",
+    run("-m", "coverage", "run", "--source=lens,app,study_view,lineage_view,community_view,report_view,projects_view",
         "-m", "unittest", "discover")
     run("-m", "coverage", "report", "--fail-under=90")
 

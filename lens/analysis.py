@@ -61,16 +61,17 @@ def changes_by_path(rows, package):
     return counts
 
 
-def measure(sources, package, counts):
+def measure(sources, package, counts, discover=False):
+    from .study import is_test, package_path
     modules, functions = [], []
     test_loc = tests = 0
     for path, source in sorted(sources.items()):
         logical = path[4:] if path.startswith(f"src/{package}/") else path
-        if path.startswith(("tests/", "test/")) or path in ("tests.py", "test.py"):
+        if is_test(path, discover):
             test = analyze(path, source)
             test_loc += test["loc"]
             tests += test["tests"]
-        elif logical.startswith(package + "/"):
+        elif package_path(path,package,discover):
             info = analyze(path, source)
             functions.extend(dict(f, path=path) for f in info["functions"])
             cc = [f["complexity"] for f in info["functions"]]

@@ -18,7 +18,11 @@ def pct(value):
 def period(*projects):
     years = full_years(*projects)
     if not years:
-        st.info("没有共同的完整自然年，请使用完整仓库历史。")
+        if len(projects)==1:
+            dates=[r["date"] for r in projects[0]["commits"]]
+            st.caption("历史较短，以下统计包含不完整年份。")
+            return int(min(dates)[:4]),int(max(dates)[:4])
+        st.info("没有共同的完整自然年，仅对照各自末版的代码结构。")
         return None
     if len(years) == 1:
         st.caption(f"完整自然年为 {years[0]} 年。")
@@ -33,6 +37,11 @@ def compare_projects(projects, plot, table, note):
         return
     bounds = period(*projects)
     if bounds is None:
+        st.subheader("末版快照对照")
+        table(pd.DataFrame([{"项目":d["project"],"版本":v["tag"],"日期":v["date"],
+                             "源码行":v["loc"],"函数":v["functions"],"平均 CC":v["mean_cc"],
+                             "测试定义":v["tests"]} for d in projects for v in d["versions"][-1:]]),
+              "snapshot-comparison")
         return
     series = []
     for data, col in zip(projects, st.columns(2)):
@@ -49,7 +58,7 @@ def compare_projects(projects, plot, table, note):
             c.metric("测试同改率", pct(stats["pct"]))
             st.caption(f"共 {stats['authors']} 个署名。涉及包源码的 {stats['source']} 次提交中，"
                        f"{stats['both']} 次同时修改了测试目录下的 Python 文件或根测试文件。")
-    note("两边使用同一时间区间和文件规则，首尾不完整年份不参与。"
+    note("两边使用同一时间区间，首尾不完整年份不参与。导入项目还识别嵌套测试与测试文件名。"
          "同改率的分母是涉及包源码的非合并提交数，不能据此比较测试质量。")
     for col, key in zip(st.columns(2), ("commits", "pct")):
         with col.container(border=True):
