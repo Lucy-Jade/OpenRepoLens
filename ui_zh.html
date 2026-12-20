@@ -1,0 +1,139 @@
+<script>
+(() => {
+  // Streamlit 1.68 renders its toolbar and dialogs outside the Python widget tree.
+  // Keep the original nodes, keyboard shortcuts and action handlers intact.
+  if (window.openRepoLensUI) return;
+
+  const labels = new Map(Object.entries({
+    "Main menu": "主菜单",
+    "Rerun": "重新运行",
+    "Auto rerun": "自动重新运行",
+    "Clear cache": "清除缓存",
+    "Print": "打印",
+    "Record screen": "录制屏幕",
+    "About": "关于",
+    "Get help": "获取帮助",
+    "Report a bug": "报告问题",
+    "Theme": "主题",
+    "Light": "浅色",
+    "Dark": "深色",
+    "System": "跟随系统",
+    "Made with Streamlit v": "基于 Streamlit v",
+    "Copy version to clipboard": "复制版本号",
+    "Copied": "已复制",
+    "Running...": "运行中…",
+    "Stopping...": "正在停止…",
+    "Stop": "停止",
+    "File change.": "文件已更新",
+    "Always rerun": "总是重新运行",
+    "Close": "关闭",
+    "Cancel": "取消",
+
+    "Deploy": "部署",
+    "Deploy this app using...": "选择部署方式",
+    "Streamlit Community Cloud": "Streamlit 社区云",
+    "For community, always free": "面向社区，永久免费",
+    "For personal hobbies and learning": "适合个人项目和学习",
+    "Deploy unlimited public apps": "公开应用部署数量不限",
+    "Explore and learn from Streamlit’s community and popular apps": "浏览 Streamlit 社区和热门应用，学习开发经验",
+    "Deploy now": "立即部署",
+    "Learn more": "了解更多",
+    "For enterprise": "面向企业",
+    "Enterprise-level security, support, and fully managed infrastructure": "提供企业级安全保障、技术支持和全托管基础设施",
+    "Deploy unlimited private apps with role-based sharing": "私有应用数量不限，可按角色共享",
+    "Integrate with Snowflake’s full data stack": "集成 Snowflake 全套数据服务",
+    "Start trial": "开始试用",
+    "Other platforms": "其他平台",
+    "For custom deployment": "自定义部署",
+    "Deploy on your own hardware or cloud service": "在自己的设备或云服务上部署",
+    "Set up and maintain your own authentication, resources, and costs": "自行管理身份验证、资源和费用",
+    "Unable to deploy": "暂时无法部署",
+    "This Git tree is in a detached HEAD state.": "当前 Git 仓库处于分离头指针状态。",
+    "Please commit the latest changes and push to GitHub to continue.": "请先提交最新更改并推送到 GitHub。",
+    "The app's main file": "应用入口文件",
+    "has not been pushed to GitHub. Please add it to continue.": "尚未推送到 GitHub，请先提交并推送该文件。",
+    "The app’s code is not connected to a remote GitHub repository. To deploy on Streamlit Community Cloud, please put your code in a GitHub repository and publish the current branch. Read more in": "此应用尚未关联 GitHub 远程仓库。要部署到 Streamlit 社区云，请先将代码和当前分支推送到 GitHub。详见",
+    "our documentation": "部署文档",
+    "Try again": "重试",
+    "Continue anyway": "仍然继续",
+
+    "Clear caches": "清除缓存",
+    "Are you sure you want to clear the app's function caches?": "确定要清除应用的函数缓存吗？",
+    "This will remove all cached entries from functions using": "将清空以下两种装饰器创建的所有缓存。",
+    "and": " 和 ",
+    ".": "。",
+    "Record a screencast": "录制屏幕",
+    "This will record a video with the contents of your screen, so you can easily share what you're seeing with others.": "将屏幕内容录制成视频，方便与他人分享。",
+    "Also record audio": "同时录制音频",
+    "Press": "随时按 ",
+    "any time to stop recording.": " 即可停止录制。",
+    "Start recording!": "开始录制",
+    "Cancel recording": "取消录制",
+    "Stop recording": "停止录制",
+    "Due to limitations with some browsers, this feature is only supported on recent desktop versions of Chrome, Firefox, and Edge.": "此功能仅支持较新的桌面版 Chrome、Firefox 和 Edge 浏览器。",
+    "Next steps": "录制完成",
+    "Step 1": "第一步",
+    "Step 2": "第二步",
+    "Step 3": "第三步",
+    "Preview your video below:": "预览录制的视频",
+    "Save video to disk": "保存视频到本机",
+    "This video is encoded in the": "视频采用",
+    "WebM format": "WebM 格式",
+    ", which is only supported by newer video players. You can also play it by dragging the file directly into your browser.": "，需要较新的播放器。也可以将文件拖入浏览器播放。",
+    "Share your video with the world on Twitter, LinkedIn, YouTube, or just plain email!": "可以通过社交平台或电子邮件分享视频。",
+    "Happy": "开心"
+  }));
+
+  function translate(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node; (node = walker.nextNode());) {
+      const key = node.data.trim().replace(/\s+/g, " ");
+      if (labels.has(key)) node.data = labels.get(key);
+    }
+    for (const el of root.querySelectorAll("[aria-label], [title]")) {
+      for (const attr of ["aria-label", "title"]) {
+        const text = labels.get(el.getAttribute(attr));
+        if (text) el.setAttribute(attr, text);
+      }
+    }
+  }
+
+  // Menus and dialogs mount in separate body portals. Never translate repository
+  // names, Git messages, code, chart labels or other content in the page.
+  const watched = new WeakSet();
+  function attach() {
+    for (const root of document.querySelectorAll(".stAppHeader, .stMainMenuPopover, .stDialog")) {
+      if (watched.has(root)) continue;
+      watched.add(root);
+      translate(root);
+      new MutationObserver(() => translate(root)).observe(root, {
+        childList: true, subtree: true, characterData: true,
+        attributes: true, attributeFilter: ["title", "aria-label"]
+      });
+    }
+  }
+  window.openRepoLensUI = new MutationObserver(attach);
+  window.openRepoLensUI.observe(document.body, {childList: true});
+  attach();
+
+  // Let React Aria toggle first. Retry only a missed open, never a close,
+  // a clear button, a disabled widget or a keyboard interaction.
+  const trigger = '.stSelectbox button[aria-haspopup="listbox"]:enabled';
+  let pressed;
+  document.addEventListener("pointerdown", e => {
+    pressed = e.button === 0 && e.target.closest(trigger);
+    if (pressed && pressed.ariaExpanded !== "false") pressed = null;
+  }, true);
+  document.addEventListener("click", e => {
+    const button = pressed;
+    pressed = null;
+    if (!button || !button.contains(e.target)) return;
+    requestAnimationFrame(() => {
+      const input = button.closest('[role="group"]')?.querySelector('input[role="combobox"]');
+      if (!input?.isConnected || input.disabled || input.ariaExpanded !== "false") return;
+      input.focus({preventScroll: true});
+      input.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowDown", bubbles: true}));
+    });
+  }, true);
+})();
+</script>

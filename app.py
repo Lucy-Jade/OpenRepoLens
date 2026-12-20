@@ -28,6 +28,10 @@ st.html("""
     font-family: "Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
 }
 .stMainBlockContainer { padding-top: 3.7rem; max-width: 1480px; }
+/* The whole right end of a selectbox is one target, including the SVG paths. */
+.stSelectbox button[aria-haspopup="listbox"] { min-width: 2.5rem; padding-inline: .5rem; }
+.stSelectbox button[aria-haspopup="listbox"] svg { pointer-events: none; }
+.st-key-repo input:not(:focus) { text-overflow: ellipsis; }
 .stApp h1 { font-size: 2rem; letter-spacing: .01em; padding: 0 0 .25rem; }
 .stApp h3 { font-size: 1.10rem; padding: .18rem 0 .12rem; }
 [data-testid="stSidebar"] [role="radiogroup"] { gap: .10rem; }
@@ -478,3 +482,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # Static, bundled script only. Never interpolate repository data into it.
+    st.html(Path(__file__).with_name("ui_zh.html"), unsafe_allow_javascript=True)
